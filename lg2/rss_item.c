@@ -1,0 +1,265 @@
+#include "rss.h"
+#include "item.h"
+#include "common.h"
+
+#if defined(LIBXML_WRITER_ENABLED) && defined(LIBXML_OUTPUT_ENABLED)
+
+#define MY_ENCODING "UTF-8"
+
+#endif
+
+#define OP_OK 0
+#define OP_FAILED 1
+
+static char *dbmsg = "[OK]";
+
+static int item_pubdata_set2now(xmlNodePtr *item, item_t *);
+static int item_enclosure_set(xmlNodePtr item, item_t *);
+static int enclosure_url(xmlNodePtr enclosure, item_t *);
+static int item_itunes_set(xmlNodePtr item, item_t *);
+
+void rss_item_free(item_t *item)
+{
+#define ITEM_X(tag) git_config_entry_free(item->tag);
+
+	ITEM_ELEMENTS
+#undef ITEM_X
+
+	return;
+}
+
+int rss_item_fromcfg(item_t *out, const git_config *cfg, git_repository *repo)
+{
+#define ITEM_X(tag)      \
+	out->tag = NULL; \
+	git_config_get_entry(&out->tag, cfg, "item." #tag);
+
+	ITEM_ELEMENTS_W3
+#undef ITEM_X
+
+	git_config_get_entry(&out->enclosure.url, cfg, "item.enclosure");
+	git_config_get_entry(&out->itunes.image, cfg, "item.itunes.image");
+	// config_get_xmlbase(&out->xmlbase, repo);
+
+	return OP_OK;
+}
+
+int rss_item_fromstrbuf(const char *cfg, item_t *item)
+{
+	int err = OP_OK;
+	/**
+	 * TODO : expose upstream git_config_backend_from_string()
+	 * via git_config_fromstr() perhaps
+	 */
+
+	/* TODO: write to e->path.conf then open_ondisk */
+	return err;
+}
+
+size_t rss_item_count(git_index_entry const **out, git_repository *repo,
+		      git_index *index)
+{
+	size_t tally = 0;
+	const git_index_entry *e = NULL;
+	git_note *note = NULL;
+	size_t i, ecount;
+
+	ecount = git_index_entrycount(index);
+	for (i = 0; i < ecount && i < MAX_ITEMS; ++i) {
+		e = git_index_get_byindex(index, i);
+		if (!git_note_read(&note, repo, NULL, &(e->id))) {
+			*out++ = e;
+			tally++;
+		}
+	}
+
+	git_index_free(index);
+	return tally;
+}
+
+size_t rss_item_items2items(git_index_entry const **out, git_repository *repo)
+{
+	size_t tally = 0;
+	git_index *index = { 0 };
+	const git_index_entry *e = NULL;
+	git_note *note = NULL;
+	size_t i, ecount;
+
+	check_lg2(git_repository_index(&index, repo),
+		  "Could not open repository index", NULL);
+
+	ecount = git_index_entrycount(index);
+	for (i = 0; i < ecount; ++i) {
+		e = git_index_get_byindex(index, i);
+		if (!git_note_read(&note, repo, NULL, &(e->id))) {
+			*out++ = e;
+			tally++;
+		}
+	}
+
+	git_index_free(index);
+	return tally;
+}
+
+int rss_item_fromitem_t(xmlNodePtr *node, item_t *item)
+{
+	int err = OP_OK;
+	*node = xmlNewNode(NULL, BAD_CAST "item");
+	if (!*node) {
+		fprintf(stderr, "%s(): failed to create item node\n", __func__);
+		err = OP_FAILED;
+		goto out;
+	}
+
+	/* TODO: item_isvalid() */
+	/**
+	 * All elements of an item are optional, however at least one of title
+	 * or description must be present.
+	 */
+
+	xmlNodePtr cdata_node = NULL;
+	xmlNodePtr child_node = NULL;
+#define ITEM_X(tag)                                                            \
+	if (item->tag) {                                                       \
+		child_node =                                                   \
+			xmlNewTextChild(*node, NULL, BAD_CAST #tag, NULL);     \
+		cdata_node = xmlNewCDataBlock(NULL, BAD_CAST item->tag->value, \
+					      strlen(item->tag->value));       \
+		xmlAddChild(child_node, cdata_node);                           \
+	}
+
+	ITEM_ELEMENTS_W3_CDATA
+
+#undef ITEM_X
+
+#define ITEM_X(tag)                                     \
+	if (item->tag)                                  \
+		xmlNewChild(*node, NULL, BAD_CAST #tag, \
+			    BAD_CAST item->tag->value);
+
+	ITEM_ELEMENTS_W3_DYNAMIC
+	ITEM_ELEMENTS_W3_STATIC
+
+#undef ITEM_X
+
+	/**
+	 * TODO : author here will overwrite author from local cfg (general
+	 * author)
+	 */
+
+	if (item->enclosure.url) {
+		item_enclosure_set(*node, item);
+		item_itunes_set(*node, item);
+		item_pubdata_set2now(node, item);
+	}
+
+out:
+#ifdef DEBUG
+	if (err == OP_FAILED)
+		fprintf(stderr, "%32.32s(): %-s\n", __func__, dbmsg);
+#endif
+
+	return err;
+}
+
+static int item_pubdata_set2now(xmlNodePtr *node, item_t *item)
+{
+	int err = OP_OK;
+	return err;
+}
+
+static int item_enclosure_set(xmlNodePtr node, item_t *item)
+{
+	int err = OP_FAILED;
+	xmlNodePtr enclosure;
+	if (!(enclosure = xmlNewNode(NULL, BAD_CAST "enclosure")))
+		return err;
+
+	enclosure_url(enclosure, item);
+	if (!xmlAddChild(node, enclosure))
+		return err;
+
+	return OP_OK;
+}
+
+static int enclosure_url(xmlNodePtr enclosure, item_t *item)
+{
+	/**
+	 * arguably takes move mem but then the client doesn't need to know
+	 * about xmlbase vs link
+	 */
+
+	xmlChar url[MAX_URL_LEN] = { 0 };
+	unsigned char *urlp = (unsigned char *)item->enclosure.url->value;
+
+	struct len_type lt = {
+		.curl = curl_easy_init(),
+		.len = &item->enclosure.len,
+		.type = &item->enclosure.type,
+	};
+	/**
+	 * RETHINKME: this requires the content be already on the server
+	 */
+	if (!lt.curl) {
+		return OP_FAILED;
+	}
+
+	fprintf(stderr, "%s(): xmlbase   %s\n", __func__, item->xmlbase->value);
+	fprintf(stderr, "%s(): enclosure %s\n", __func__, item->enclosure.url->value);
+	if (!(is_url(item->enclosure.url->value))) {
+		if (!item->xmlbase->value) {
+			fprintf(stderr,
+				"%s(): either enclosure must be a URL or xmlbase must be set",
+				__func__);
+			return OP_FAILED;
+		}
+		size_t xmlbase_len = strlen(item->xmlbase->value);
+		size_t enclosure_len = strlen(item->enclosure.url->value);
+		if (xmlbase_len + enclosure_len > MAX_URL_LEN) {
+			fprintf(stderr, "%s(): %s/%s link is too big!\n",
+				__func__, item->xmlbase->value,
+				item->enclosure.url->value);
+			return OP_FAILED;
+		}
+		memcpy(url, item->xmlbase->value, xmlbase_len);
+		unsigned int skip = 0;
+		if (url[xmlbase_len - 1] != '/') {
+			url[xmlbase_len] = '/';
+			skip++;
+		}
+		memcpy(&url[xmlbase_len + skip], urlp, enclosure_len);
+
+		urlp = url;
+	}
+	xmlNewProp(enclosure, BAD_CAST "url", BAD_CAST urlp);
+	url_fetch_header(&lt, urlp);
+
+	unsigned int ndigits = 16;
+	char len[ndigits];
+	gcvt(*lt.len, ndigits, len);
+	xmlNewProp(enclosure, BAD_CAST "length", BAD_CAST len);
+	xmlNewProp(enclosure, BAD_CAST "type", BAD_CAST * lt.type);
+
+	curl_easy_cleanup(lt.curl);
+
+	return OP_OK;
+}
+
+static int item_itunes_set(xmlNodePtr node, item_t *item)
+{
+	if (!(item->itunes.image))
+		return OP_OK;
+
+	int err = OP_FAILED;
+	xmlNsPtr nsp;
+	if (!(nsp = xmlNewNs(NULL, itunes_ns.href, itunes_ns.prefix)))
+		return err;
+
+	xmlNodePtr image = xmlNewNode(nsp, BAD_CAST "image");
+	xmlNewProp(image, BAD_CAST "href", BAD_CAST item->itunes.image->value);
+
+	if (!xmlAddChild(node, image))
+		return err;
+	else
+		return OP_OK;
+}
