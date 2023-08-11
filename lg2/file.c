@@ -2,7 +2,30 @@
 
 #include "common.h"
 
-file_t file_file(git_repository *repo, const char *path)
+
+double file_len(git_repository *repo, const char *path)
+{
+	char abspath[MAX_ABS_PATH] = { 0 };
+	char *abs_path = abspath;
+	if (r2f_get_abspath(&abs_path, repo, path) == OP_FAILED) {
+		return 0;
+	}
+
+	int fd = 0;
+	FILE *fp = NULL;
+	fp = fdopen(fd, "r");
+	struct stat st;
+	if (fstat(fd, &st)) {
+		fprintf(stderr, "cannot fstat gitattributes file '%s'", path);
+		fclose(fp);
+		return 0;
+	} else {
+		return st.st_size;
+	}
+}
+
+
+static file_t file_file(git_repository *repo, const char *path)
 {
 	char abspath[MAX_ABS_PATH] = { 0 };
 	char *abs_path = abspath;
@@ -34,7 +57,7 @@ file_t file_file(git_repository *repo, const char *path)
 	else if (strstr(magic_full, "video/") || strstr(magic_full, "audio/"))
 		ft = FILE_AUDIO_OR_VIDEO;
 	else
-		fprintf(stderr, "magic_full: %s\n", magic_full);
+		fprintf(stderr, "magic_full: %s path:%s\n", magic_full, path);
 
 out:
 	magic_close(magic_cookie);
@@ -51,7 +74,7 @@ bool file_is_xml(git_repository *repo, const char *path)
 	return (file_file(repo, path) == FILE_PLIAN_XML);
 }
 
-size_t file_mimetype(char **out, git_repository *repo, const char *path)
+size_t file_mimetype(char *out, git_repository *repo, const char *path)
 {
 	size_t size = 0;
 	char abspath[MAX_ABS_PATH] = { 0 };

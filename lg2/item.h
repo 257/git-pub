@@ -15,7 +15,7 @@ typedef size_t GIT_CALLBACK(item_get_size)(item_t *item, unsigned int);
 
 extern int rss_item_fromcfg(item_t *out, const git_config *, git_repository *);
 extern int rss_item_fromstrbuf(const char *, item_t *);
-extern int rss_item_fromitem_t(xmlNodePtr *out, item_t *);
+extern int rss_item_fromitem_t(git_repository *repo, xmlNodePtr *node, item_t *item);
 extern size_t rss_item_count(git_index_entry const **out, git_repository *,
 			     git_index *);
 void rss_item_free(item_t *item);

@@ -2,6 +2,9 @@
 #include "item.h"
 #include "common.h"
 
+#include <sys/stat.h>
+#include <stdio.h>
+
 #if defined(LIBXML_WRITER_ENABLED) && defined(LIBXML_OUTPUT_ENABLED)
 
 #define MY_ENCODING "UTF-8"
@@ -13,9 +16,9 @@
 
 static char *dbmsg = "[OK]";
 
-static int item_pubdata_set2now(xmlNodePtr *item, item_t *);
-static int item_enclosure_set(xmlNodePtr item, item_t *);
-static int enclosure_url(xmlNodePtr enclosure, item_t *);
+static int item_pubdate_set(xmlNodePtr *item, item_t *);
+static int item_enclosure_set(git_repository *repo, xmlNodePtr node, item_t *item);
+static int enclosure_url(git_repository *repo, xmlNodePtr enclosure, item_t *item);
 static int item_itunes_set(xmlNodePtr item, item_t *);
 
 void rss_item_free(item_t *item)
@@ -101,7 +104,7 @@ size_t rss_item_items2items(git_index_entry const **out, git_repository *repo)
 	return tally;
 }
 
-int rss_item_fromitem_t(xmlNodePtr *node, item_t *item)
+int rss_item_fromitem_t(git_repository *repo, xmlNodePtr *node, item_t *item)
 {
 	int err = OP_OK;
 	*node = xmlNewNode(NULL, BAD_CAST "item");
@@ -148,9 +151,8 @@ int rss_item_fromitem_t(xmlNodePtr *node, item_t *item)
 	 */
 
 	if (item->enclosure.url) {
-		item_enclosure_set(*node, item);
 		item_itunes_set(*node, item);
-		item_pubdata_set2now(node, item);
+		item_enclosure_set(repo, *node, item);
 	}
 
 out:
@@ -162,63 +164,48 @@ out:
 	return err;
 }
 
-static int item_pubdata_set2now(xmlNodePtr *node, item_t *item)
-{
-	int err = OP_OK;
-	return err;
-}
-
-static int item_enclosure_set(xmlNodePtr node, item_t *item)
+static int item_enclosure_set(git_repository *repo, xmlNodePtr node, item_t *item)
 {
 	int err = OP_FAILED;
 	xmlNodePtr enclosure;
 	if (!(enclosure = xmlNewNode(NULL, BAD_CAST "enclosure")))
 		return err;
 
-	enclosure_url(enclosure, item);
+	enclosure_url(repo, enclosure, item);
 	if (!xmlAddChild(node, enclosure))
 		return err;
 
 	return OP_OK;
 }
 
-static int enclosure_url(xmlNodePtr enclosure, item_t *item)
+static int enclosure_url(git_repository *repo, xmlNodePtr enclosure, item_t *item)
 {
-	/**
-	 * arguably takes move mem but then the client doesn't need to know
-	 * about xmlbase vs link
-	 */
-
 	xmlChar url[MAX_URL_LEN] = { 0 };
+	char mime_type[FILE_MAX_MIMETYPE_SIZE] = { 0 };
 	unsigned char *urlp = (unsigned char *)item->enclosure.url->value;
+	int ret;
+#define NDIGITS 16
+	char len[NDIGITS] = { 0 };
 
 	struct len_type lt = {
-		.curl = curl_easy_init(),
 		.len = &item->enclosure.len,
 		.type = &item->enclosure.type,
 	};
-	/**
-	 * RETHINKME: this requires the content be already on the server
-	 */
-	if (!lt.curl) {
-		return OP_FAILED;
-	}
 
-	fprintf(stderr, "%s(): xmlbase   %s\n", __func__, item->xmlbase->value);
-	fprintf(stderr, "%s(): enclosure %s\n", __func__, item->enclosure.url->value);
+
+	size_t xmlbase_len = strlen(item->xmlbase->value);
+	size_t enclosure_len = strlen(item->enclosure.url->value);
+
 	if (!(is_url(item->enclosure.url->value))) {
 		if (!item->xmlbase->value) {
-			fprintf(stderr,
-				"%s(): either enclosure must be a URL or xmlbase must be set",
-				__func__);
+			fprintf(stderr, "%s(): either enclosure must be a URL or xmlbase must be set", __func__);
 			return OP_FAILED;
 		}
-		size_t xmlbase_len = strlen(item->xmlbase->value);
-		size_t enclosure_len = strlen(item->enclosure.url->value);
 		if (xmlbase_len + enclosure_len > MAX_URL_LEN) {
 			fprintf(stderr, "%s(): %s/%s link is too big!\n",
-				__func__, item->xmlbase->value,
-				item->enclosure.url->value);
+	   	   	   	   __func__,
+	   	   	   	   item->xmlbase->value,
+	   	   	   	   item->enclosure.url->value);
 			return OP_FAILED;
 		}
 		memcpy(url, item->xmlbase->value, xmlbase_len);
@@ -232,15 +219,24 @@ static int enclosure_url(xmlNodePtr enclosure, item_t *item)
 		urlp = url;
 	}
 	xmlNewProp(enclosure, BAD_CAST "url", BAD_CAST urlp);
-	url_fetch_header(&lt, urlp);
 
-	unsigned int ndigits = 16;
-	char len[ndigits];
-	gcvt(*lt.len, ndigits, len);
+	item->enclosure.len = file_len(repo, item->enclosure.url->value);
+	if (*lt.len && (ret = file_mimetype(mime_type, repo, item->enclosure.url->value)))
+		item->enclosure.type = mime_type;
+	/*
+	else
+		if (!(lt.curl = curl_easy_init()))
+			*lt.len = 0;
+		else
+			url_fetch_header(&lt, urlp);
+	*/
+
+	gcvt(*lt.len, NDIGITS, len);
 	xmlNewProp(enclosure, BAD_CAST "length", BAD_CAST len);
-	xmlNewProp(enclosure, BAD_CAST "type", BAD_CAST * lt.type);
+	xmlNewProp(enclosure, BAD_CAST "type", BAD_CAST item->enclosure.type);
 
-	curl_easy_cleanup(lt.curl);
+	if (lt.curl)
+		curl_easy_cleanup(lt.curl);
 
 	return OP_OK;
 }

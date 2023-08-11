@@ -46,7 +46,6 @@ static int r2f_declare_ns(xmlNodePtr rss)
 		ret = OP_FAILED;
 		goto out;
 	}
-
 out:
 #ifdef DEBUG
 	if (ret == OP_FAILED)
@@ -203,6 +202,23 @@ int write_rss2(xmlNodePtr xmlnp, const char *file)
 		goto out;
 	}
 
+	xmlNodePtr css = xmlNewDocPI(doc, BAD_CAST "xml-stylesheet", BAD_CAST "");
+	if (!css) {
+		msg = "Error adding xml-stylesheet PI";
+		ret = OP_FAILED;
+		goto out;
+	}
+	if (!xmlNewProp(rss, BAD_CAST "href", BAD_CAST "/rss.xsl")) {
+		msg = "Error adding href to xml-stylesheet PI";
+		ret = OP_FAILED;
+		goto out;
+	}
+	if (!xmlNewProp(rss, BAD_CAST "type", BAD_CAST "text/xsl")) {
+		msg = "Error adding type to xml-stylesheet PI";
+		ret = OP_FAILED;
+		goto out;
+	}
+
 	rss = xmlNewNode(NULL, BAD_CAST "rss");
 	if (!rss) {
 		msg = "Error creating rss node";
@@ -309,12 +325,6 @@ int publish_feed(const char *path, xmlNodePtr channel)
 	xmlDocPtr doc = NULL;
 	xmlNodePtr rss = NULL;
 
-	doc = xmlNewDoc(BAD_CAST XML_DEFAULT_VERSION);
-	if (!doc) {
-		msg = "Error creating the xml document tree";
-		return OP_FAILED;
-	}
-
 	rss = xmlNewNode(NULL, BAD_CAST "rss");
 	if (!rss) {
 		msg = "Error creating the xml document tree";
@@ -331,12 +341,41 @@ int publish_feed(const char *path, xmlNodePtr channel)
 		goto cleanup;
 	}
 
-	xmlDocSetRootElement(doc, rss);
-	if (!doc->children) {
-		msg = "Error setting rss as root";
+	doc = xmlNewDoc(BAD_CAST XML_DEFAULT_VERSION);
+	if (!doc) {
+		fprintf(stderr, "xmlNewDoc failed\n");
+		return OP_FAILED;
+	}
+
+	xmlNodePtr css = xmlNewDocPI(doc, BAD_CAST "xml-stylesheet",
+				     BAD_CAST
+				     "href=\"/rss.xsl\" type=\"text/xsl\"");
+
+	if (!css) {
+		msg = "failed to cread css";
 		ret = OP_FAILED;
 		goto cleanup;
-	};
+	}
+	/*
+	if (!xmlNewProp(css, BAD_CAST "href", BAD_CAST "/rss.xsl")) {
+		msg = "failed set href of css";
+		ret = OP_FAILED;
+		goto cleanup;
+	}
+	if (!xmlNewProp(css, BAD_CAST "type", BAD_CAST "text/xsl")) {
+		msg = "failed set type of css";
+		ret = OP_FAILED;
+		goto cleanup;
+	}
+	*/
+
+	xmlDocSetRootElement(doc, css);
+	if (xmlDocGetRootElement(doc) == css) {
+		msg = "css is not doc's root";
+		ret = OP_FAILED;
+		goto cleanup;
+	}
+	xmlAddNextSibling(css, rss);
 
 	/* Create a new XmlWriter for DOM tree, with no compression. */
 	writer = xmlNewTextWriterTree(doc, rss, 0);

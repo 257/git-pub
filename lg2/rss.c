@@ -383,11 +383,10 @@ int rss(git_repository *repo, int argc, char **argv)
 			check_error2(err, __func__, !QUIT);
 			continue;
 		}
-		fprintf(stderr, "xmlbase: %s\n", tmp_item.xmlbase->value);
 		/* TODO: check ret val */
 		err = rss_item_fromcfg(&tmp_item, itemcfg, repo);
 		/* TODO: check ret val */
-		err = rss_item_fromitem_t(&itnodes[i], &tmp_item);
+		err = rss_item_fromitem_t(repo, &itnodes[i], &tmp_item);
 	}
 
 	/* TODO: move this inside rss_fromcfg() */

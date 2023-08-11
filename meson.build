@@ -11,7 +11,8 @@ subdir('libr2f')
 
 git2 = dependency('libgit2')
 magic = dependency('libmagic')
-deps = [ git2, magic, xml2 ]
+xslt = dependency('libxslt')
+deps = [ git2, magic, xml2, xslt ]
 
 cargs = [
   '-pedantic',

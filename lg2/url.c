@@ -33,8 +33,7 @@ bool is_url(const char *url)
 static size_t header_callback(char *buffer, size_t size, size_t nitems,
 			      void *userdata)
 {
-	/* received header is nitems * size long in 'buffer' NOT ZERO TERMINATED
-	 */
+	/* received header is nitems * size long in 'buffer' NOT ZERO TERMINATED */
 	/* 'userdata' is set with CURLOPT_HEADERDATA */
 	return nitems * size;
 }
@@ -47,12 +46,13 @@ static void noop_write(void *ptr, size_t size, size_t nmemb, void *stream)
 double url_fetch_header(struct len_type *out, const unsigned char *url)
 {
 	fprintf(stderr, "%s(): %s\n", __func__, url);
-	*out->len = 0;
 
 	curl_easy_setopt(out->curl, CURLOPT_URL, url);
 
 	curl_easy_setopt(out->curl, CURLOPT_HEADERFUNCTION, header_callback);
 	curl_easy_setopt(out->curl, CURLOPT_WRITEFUNCTION, noop_write);
+	/* complete within 1 seconds */
+	curl_easy_setopt(out->curl, CURLOPT_TIMEOUT, 1L);
 
 	curl_easy_perform(out->curl);
 

@@ -48,7 +48,6 @@ int main(int argc, char **argv)
 
 	for (args.pos = 1; args.pos < args.argc; ++args.pos) {
 		char *a = args.argv[args.pos];
-
 		if (a[0] != '-')
 			/* non-arg */
 			break;

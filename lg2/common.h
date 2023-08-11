@@ -57,7 +57,7 @@
 #define QUIT 1
 #define OP_OK       0
 #define OP_FAILED   1
-#define MAX_ABS_PATH 1024
+#define MAX_ABS_PATH PATH_MAX
 
 #if defined(__GNUC__)
 # define GIT_UNUSED(x)                                                         \

@@ -10,19 +10,23 @@ build_dir="/tmp/build/$my_name"
 meson setup --buildtype=debug $build_dir || exit
 # meson compile -C $build_dir || exit
 meson install -C $build_dir || exit
-# ln -s $build_dir/compile_command.json .
-
+ln -s $build_dir/compile_commands.json . || true
 
 pub=~/pub
 cd $pub
 # chan_id='UCupvZG-5ko_eiXAupbDfxWw'
 # chan_id='UCM2f_VCu4GG93J0hIN41Wiw'
 # chan_id='UCrp_UI8XtuYfpiqluWLD7Lw'
-chan_id='UCedsqpl7jaIb8BiaUFuC9KQ'
+# pasta granie
+# chan_id='UCedsqpl7jaIb8BiaUFuC9KQ'
+# eater
+# chan_id="UCRzPUBhXUZHclB7B5bURFXw"
+# jedaal
+chan_id="UCATGf8vE2nWDdnEtBtfcsZw"
 repo=$pub/$chan_id
-host=http://184.148.248.90
-port=8080
-xmlbase=$host:$port/$chan_id
+host=https://www.utubeipod.xyz
+# port=8080
+xmlbase=$host/$chan_id
 set -x
 git -C $repo pub --format rss --output $repo/$chan_id.xml --xmlbase $xmlbase
 exit

@@ -16,10 +16,10 @@ typedef enum {
 extern bool file_is_media(git_repository *repo, const char *path);
 extern bool file_is_plain_text(git_repository *repo, const char *path);
 extern bool file_is_xml(git_repository *repo, const char *path);
-extern file_t file_file(git_repository *repo, const char *path);
+extern double file_len(git_repository *repo, const char *path);
 /* out must at least 85 bytes (longest reported by wc on /etc/mime.types) */
 #define FILE_MAX_MIMETYPE_SIZE 96
-extern size_t file_mimetype(char **out, git_repository *repo, const char *path);
+extern size_t file_mimetype(char *out, git_repository *repo, const char *path);
 
 
 #endif /* FILE_H */
