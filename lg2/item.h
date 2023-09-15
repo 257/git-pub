@@ -6,6 +6,8 @@
 
 #include "xml.h"
 
+#include "itunes.h"
+
 typedef struct item item_t;
 
 // GIT_EXTERN(void) item_set_size(item *item);
@@ -30,13 +32,14 @@ struct enclosure {
 	char *type;
 };
 
-struct itunes {
-	git_config_entry *image;
+struct category {
+	git_config_entry *domain;
+	git_config_entry *name;
 };
+
 
 #define ITEM_ELEMENTS_W3_CDATA \
 	ITEM_X(description)     \
-	ITEM_X(category)     \
 	ITEM_X(title)
 
 #define ITEM_ELEMENTS_W3_STATIC \
@@ -68,6 +71,8 @@ struct item {
 	ITEM_ELEMENTS
 
 #undef ITEM_X
+
+	struct category category;
 
 	size_t episode;
 	struct enclosure enclosure;

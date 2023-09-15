@@ -7,6 +7,7 @@
 
 #include "r2f.h"
 #include "xml.h"
+#include "itunes.h"
 
 #define MAX_ITEMS 8192
 
@@ -57,6 +58,7 @@ struct channel {
 #define CHANNEL_X(tag) git_config_entry *tag;
 	CHANNEL_ELEMENTS
 #undef CHANNEL_X
+	struct itunes itunes;
 };
 
 /*

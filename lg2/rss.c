@@ -1,4 +1,5 @@
 #include "common.h"
+#include "rss.h"
 
 static char *dbmsg = "[OK]";
 
@@ -52,14 +53,15 @@ static int rss_channel_fromcfg(const git_config *cfg, channel_t *c)
 	CHANNEL_ELEMENTS
 #undef CHANNEL_X
 
-	git_config_get_entry(&c->image, cfg, "channel.image.url");
+	git_config_get_entry(&c->image, cfg, "image.url");
+	git_config_get_entry(&c->itunes.type, cfg, "channel.type");
 
 	return err;
 }
 
-static int rss_channel_img(xmlNodePtr *cn, channel_t *ct)
+static int rss_channel_img(xmlNodePtr *cn, channel_t *chan)
 {
-	if (!(ct->image))
+	if (!(chan->image))
 		return OP_OK;
 
 	xmlNodePtr imgnode = NULL;
@@ -68,13 +70,13 @@ static int rss_channel_img(xmlNodePtr *cn, channel_t *ct)
 		return OP_FAILED;
 
 	if (!xmlNewChild(imgnode, NULL, BAD_CAST "url",
-			 BAD_CAST ct->image->value))
+			 BAD_CAST chan->image->value))
 		goto failed;
 	if (!xmlNewTextChild(imgnode, NULL, BAD_CAST "title",
-			     BAD_CAST ct->title->value))
+			     BAD_CAST chan->title->value))
 		goto failed;
 	if (!xmlNewChild(imgnode, NULL, BAD_CAST "link",
-			 BAD_CAST ct->link->value))
+			 BAD_CAST chan->link->value))
 		goto failed;
 	if (!xmlAddChild(*cn, imgnode))
 		goto failed;
@@ -84,6 +86,23 @@ failed:
 	xmlFreeNode(imgnode);
 	return OP_FAILED;
 }
+
+static int chan_itunes_set(xmlNodePtr *cn, channel_t *chan)
+{
+	if (!(chan->itunes.type))
+		return OP_OK;
+
+	int err = OP_FAILED;
+	xmlNsPtr nsp;
+	if (!(nsp = xmlNewNs(NULL, itunes_ns.href, itunes_ns.prefix)))
+		return err;
+
+	if (!xmlNewTextChild(*cn, nsp, BAD_CAST "type", BAD_CAST chan->itunes.type->value))
+		return err;
+	else
+		return OP_OK;
+}
+
 
 static int rss_channel_fromct(xmlNodePtr *cn, channel_t *ct)
 {
@@ -99,6 +118,7 @@ static int rss_channel_fromct(xmlNodePtr *cn, channel_t *ct)
 #undef CHANNEL_X
 
 	rss_channel_img(cn, ct);
+	chan_itunes_set(cn, ct);
 
 	return OP_OK;
 }

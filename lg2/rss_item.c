@@ -16,10 +16,9 @@
 
 static char *dbmsg = "[OK]";
 
-static int item_pubdate_set(xmlNodePtr *item, item_t *);
 static int item_enclosure_set(git_repository *repo, xmlNodePtr node, item_t *item);
 static int enclosure_url(git_repository *repo, xmlNodePtr enclosure, item_t *item);
-static int item_itunes_set(xmlNodePtr item, item_t *);
+static void item_itunes_set(xmlNodePtr item, item_t *);
 
 void rss_item_free(item_t *item)
 {
@@ -40,8 +39,14 @@ int rss_item_fromcfg(item_t *out, const git_config *cfg, git_repository *repo)
 	ITEM_ELEMENTS_W3
 #undef ITEM_X
 
+	git_config_get_entry(&out->category.domain, cfg, "category.domain");
+	git_config_get_entry(&out->category.name, cfg, "category.name");
+
 	git_config_get_entry(&out->enclosure.url, cfg, "item.enclosure");
-	git_config_get_entry(&out->itunes.image, cfg, "item.itunes.image");
+	git_config_get_entry(&out->enclosure.url, cfg, "item.enclosure");
+	git_config_get_entry(&out->itunes.image, cfg, "item.image");
+	git_config_get_entry(&out->itunes.episode, cfg, "item.episode");
+	git_config_get_entry(&out->itunes.season, cfg, "item.season");
 	// config_get_xmlbase(&out->xmlbase, repo);
 
 	return OP_OK;
@@ -145,6 +150,20 @@ int rss_item_fromitem_t(git_repository *repo, xmlNodePtr *node, item_t *item)
 
 #undef ITEM_X
 
+	xmlNodePtr category;
+	if (item->category.domain && item->category.name) {
+		fprintf(stderr, "%s(): category: %s\n", __func__, item->category.name->value);
+		if ((category = xmlNewTextChild(*node, NULL, BAD_CAST "category", NULL))) {
+			xmlNodePtr category_cdata = xmlNewCDataBlock(
+				NULL,
+				BAD_CAST item->category.name->value,
+				strlen(item->category.name->value)
+			);
+			xmlNewProp(category, BAD_CAST "domain", BAD_CAST item->category.domain->value);
+			xmlAddChild(category, category_cdata);
+		}
+	}
+
 	/**
 	 * TODO : author here will overwrite author from local cfg (general
 	 * author)
@@ -241,21 +260,20 @@ static int enclosure_url(git_repository *repo, xmlNodePtr enclosure, item_t *ite
 	return OP_OK;
 }
 
-static int item_itunes_set(xmlNodePtr node, item_t *item)
+static void item_itunes_set(xmlNodePtr node, item_t *item)
 {
-	if (!(item->itunes.image))
-		return OP_OK;
-
-	int err = OP_FAILED;
 	xmlNsPtr nsp;
 	if (!(nsp = xmlNewNs(NULL, itunes_ns.href, itunes_ns.prefix)))
-		return err;
+		return;
 
-	xmlNodePtr image = xmlNewNode(nsp, BAD_CAST "image");
-	xmlNewProp(image, BAD_CAST "href", BAD_CAST item->itunes.image->value);
-
-	if (!xmlAddChild(node, image))
-		return err;
-	else
-		return OP_OK;
+	if (item->itunes.image) {
+		fprintf(stderr, "%s(): %s\n", __func__, item->itunes.image->value);
+		xmlNodePtr image = xmlNewNode(nsp, BAD_CAST "image");
+		xmlNewProp(image, BAD_CAST "href", BAD_CAST item->itunes.image->value);
+		xmlAddChild(node, image);
+	}
+	if (item->itunes.episode)
+		xmlNewTextChild(node, nsp, BAD_CAST "episode", BAD_CAST item->itunes.episode->value);
+	if (item->itunes.season)
+		xmlNewTextChild(node, nsp, BAD_CAST "season", BAD_CAST item->itunes.season->value);
 }

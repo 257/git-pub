@@ -6,7 +6,7 @@ colour()(
 my_name="${PWD##*/}"
 build_dir="/tmp/build/$my_name"
 # vi meson.build;
-# export CC=clang MESON_FORCE_BACKTRACE=1
+export CC=clang MESON_FORCE_BACKTRACE=1
 meson setup --buildtype=debug $build_dir || exit
 # meson compile -C $build_dir || exit
 meson install -C $build_dir || exit
@@ -22,6 +22,8 @@ cd $pub
 # eater
 # chan_id="UCRzPUBhXUZHclB7B5bURFXw"
 # jedaal
+chan_id="urn-3_15"
+chan_id="UC-wPh48ip_s4P6guKziI7ag"
 chan_id="UCATGf8vE2nWDdnEtBtfcsZw"
 repo=$pub/$chan_id
 host=https://www.utubeipod.xyz

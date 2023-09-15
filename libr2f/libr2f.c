@@ -1,4 +1,5 @@
 #include "xml.h"
+#include "itunes.h"
 
 #define ARRAY_SIZE(x) (sizeof(x) / sizeof((x)[0]))
 #define OP_OK       0
@@ -14,13 +15,13 @@ nsbare goog_ns = {
 	BAD_CAST "googleplay",
 	BAD_CAST "https://www.google.com/schemas/play-podcasts/1.0/play-podcasts.xsd",
 };
-nsbare itunes_ns = {
-	BAD_CAST "itunes",
-	BAD_CAST "http://www.itunes.com/dtds/podcast-1.0.dtd",
-};
 nsbare podcast_ns = {
 	BAD_CAST "podcast",
 	BAD_CAST "https://podcastindex.org/namespace/1.0",
+};
+nsbare itunes_ns = {
+	BAD_CAST "itunes",
+	BAD_CAST "http://www.itunes.com/dtds/podcast-1.0.dtd",
 };
 
 
