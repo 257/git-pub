@@ -14,9 +14,8 @@
 #define OP_OK 0
 #define OP_FAILED 1
 
-static char *dbmsg = "[OK]";
-
 static int item_enclosure_set(git_repository *repo, xmlNodePtr node, item_t *item);
+static int item_link_set(git_repository *repo, xmlNodePtr node, item_t *item);
 static int enclosure_url(git_repository *repo, xmlNodePtr enclosure, item_t *item);
 static void item_itunes_set(xmlNodePtr item, item_t *);
 
@@ -42,7 +41,6 @@ int rss_item_fromcfg(item_t *out, const git_config *cfg, git_repository *repo)
 	git_config_get_entry(&out->category.domain, cfg, "category.domain");
 	git_config_get_entry(&out->category.name, cfg, "category.name");
 
-	git_config_get_entry(&out->enclosure.url, cfg, "item.enclosure");
 	git_config_get_entry(&out->enclosure.url, cfg, "item.enclosure");
 	git_config_get_entry(&out->itunes.image, cfg, "item.image");
 	git_config_get_entry(&out->itunes.episode, cfg, "item.episode");
@@ -152,7 +150,6 @@ int rss_item_fromitem_t(git_repository *repo, xmlNodePtr *node, item_t *item)
 
 	xmlNodePtr category;
 	if (item->category.domain && item->category.name) {
-		fprintf(stderr, "%s(): category: %s\n", __func__, item->category.name->value);
 		if ((category = xmlNewTextChild(*node, NULL, BAD_CAST "category", NULL))) {
 			xmlNodePtr category_cdata = xmlNewCDataBlock(
 				NULL,
@@ -172,6 +169,9 @@ int rss_item_fromitem_t(git_repository *repo, xmlNodePtr *node, item_t *item)
 	if (item->enclosure.url) {
 		item_itunes_set(*node, item);
 		item_enclosure_set(repo, *node, item);
+	}
+	if (item->link) {
+		item_link_set(repo, *node, item);
 	}
 
 out:
@@ -196,7 +196,6 @@ static int item_enclosure_set(git_repository *repo, xmlNodePtr node, item_t *ite
 
 	return OP_OK;
 }
-
 static int enclosure_url(git_repository *repo, xmlNodePtr enclosure, item_t *item)
 {
 	xmlChar url[MAX_URL_LEN] = { 0 };
@@ -250,7 +249,8 @@ static int enclosure_url(git_repository *repo, xmlNodePtr enclosure, item_t *ite
 			url_fetch_header(&lt, urlp);
 	*/
 
-	gcvt(*lt.len, NDIGITS, len);
+	char *buf = gcvt(*lt.len, NDIGITS, len);
+	assert(buf == len);
 	xmlNewProp(enclosure, BAD_CAST "length", BAD_CAST len);
 	xmlNewProp(enclosure, BAD_CAST "type", BAD_CAST item->enclosure.type);
 
@@ -260,6 +260,30 @@ static int enclosure_url(git_repository *repo, xmlNodePtr enclosure, item_t *ite
 	return OP_OK;
 }
 
+static int item_link_set(git_repository *repo, xmlNodePtr parent, item_t *item)
+{
+	int err = OP_FAILED;
+
+	xmlChar url[MAX_URL_LEN] = { 0 };
+	unsigned char *urlp = (unsigned char *)item->link->value;
+	size_t xmlbase_len = strlen(item->xmlbase->value);
+
+	memcpy(url, item->xmlbase->value, xmlbase_len);
+	unsigned int skip = 0;
+	if (url[xmlbase_len - 1] != '/') {
+		url[xmlbase_len] = '/';
+		skip++;
+	}
+	memcpy(&url[xmlbase_len + skip], urlp, strlen(item->link->value));
+	urlp = url;
+
+	if (!xmlNewChild(parent, NULL, BAD_CAST "link", BAD_CAST url))
+		return err;
+
+	return OP_OK;
+}
+
+
 static void item_itunes_set(xmlNodePtr node, item_t *item)
 {
 	xmlNsPtr nsp;
@@ -267,7 +291,6 @@ static void item_itunes_set(xmlNodePtr node, item_t *item)
 		return;
 
 	if (item->itunes.image) {
-		fprintf(stderr, "%s(): %s\n", __func__, item->itunes.image->value);
 		xmlNodePtr image = xmlNewNode(nsp, BAD_CAST "image");
 		xmlNewProp(image, BAD_CAST "href", BAD_CAST item->itunes.image->value);
 		xmlAddChild(node, image);

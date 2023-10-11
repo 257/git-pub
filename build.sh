@@ -7,13 +7,14 @@ my_name="${PWD##*/}"
 build_dir="/tmp/build/$my_name"
 # vi meson.build;
 export CC=clang MESON_FORCE_BACKTRACE=1
-meson setup --buildtype=debug $build_dir || exit
+# meson setup --buildtype=debug "$build_dir" || exit
+meson setup --buildtype=release "$build_dir" || exit
 # meson compile -C $build_dir || exit
-meson install -C $build_dir || exit
-ln -s $build_dir/compile_commands.json . || true
+meson install -C "$build_dir" || exit
+ln -s "$build_dir/compile_commands.json" . || true
 
 pub=~/pub
-cd $pub
+cd $pub || exit
 # chan_id='UCupvZG-5ko_eiXAupbDfxWw'
 # chan_id='UCM2f_VCu4GG93J0hIN41Wiw'
 # chan_id='UCrp_UI8XtuYfpiqluWLD7Lw'
@@ -22,27 +23,16 @@ cd $pub
 # eater
 # chan_id="UCRzPUBhXUZHclB7B5bURFXw"
 # jedaal
-chan_id="urn-3_15"
-chan_id="UC-wPh48ip_s4P6guKziI7ag"
-chan_id="UCATGf8vE2nWDdnEtBtfcsZw"
+# chan_id="@AndroidDevelopers"
+chan_id="@ChathamHouse10"
+# chan_id="urn-3_15"
 repo=$pub/$chan_id
 host=https://www.utubeipod.xyz
 # port=8080
 xmlbase=$host/$chan_id
 set -x
-git -C $repo pub --format rss --output $repo/$chan_id.xml --xmlbase $xmlbase
+git -C $repo pub --format rss --output $repo/feed.xml --xmlbase $xmlbase
 exit
-
-for r in $pub/*; do
-	if [ $r == "ifeedu" ]; then
-		continue
-	fi
-	echo "$r/${r##*/}.xml"
-	# cd $r
-	git -C $r pub --format rss --output $r/${r##*/}.xml
-	# cp ${r##*/}.xml $pub/ifeedu/
-	cp $r/*.xml $pub/ifeedu/
-done
 
 # git -C $pub/ifeedu add -u || exit
 # git -C $pub/ifeedu commit --amend --no-edit || exit
