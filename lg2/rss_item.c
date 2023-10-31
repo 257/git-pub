@@ -41,7 +41,9 @@ int rss_item_fromcfg(item_t *out, const git_config *cfg, git_repository *repo)
 	git_config_get_entry(&out->category.domain, cfg, "category.domain");
 	git_config_get_entry(&out->category.name, cfg, "category.name");
 
-	git_config_get_entry(&out->enclosure.url, cfg, "item.enclosure");
+	git_config_get_entry(&out->enclosure.type, cfg, "enclosure.type");
+	git_config_get_entry(&out->enclosure.length, cfg, "enclosure.length");
+	git_config_get_entry(&out->enclosure.url, cfg, "enclosure.path");
 	git_config_get_entry(&out->itunes.image, cfg, "item.image");
 	git_config_get_entry(&out->itunes.episode, cfg, "item.episode");
 	git_config_get_entry(&out->itunes.season, cfg, "item.season");
@@ -207,7 +209,7 @@ static int enclosure_url(git_repository *repo, xmlNodePtr enclosure, item_t *ite
 
 	struct len_type lt = {
 		.len = &item->enclosure.len,
-		.type = &item->enclosure.type,
+		.type = (char**)&item->enclosure.type->value,
 	};
 
 
@@ -238,24 +240,32 @@ static int enclosure_url(git_repository *repo, xmlNodePtr enclosure, item_t *ite
 	}
 	xmlNewProp(enclosure, BAD_CAST "url", BAD_CAST urlp);
 
-	item->enclosure.len = file_len(repo, item->enclosure.url->value);
-	if (*lt.len && (ret = file_mimetype(mime_type, repo, item->enclosure.url->value)))
-		item->enclosure.type = mime_type;
-	/*
-	else
+	fprintf(stderr, "%s(): type=%s\n", __func__, item->enclosure.type->value);
+	if (!(item->enclosure.type && item->enclosure.type->value))
+		if ((ret = file_mimetype(mime_type, repo, item->enclosure.url->value)))
+			item->enclosure.type->value = (const char*)mime_type;
+
+	if (!(item->enclosure.length)) {
+		item->enclosure.len = file_len(repo, item->enclosure.url->value);
 		if (!(lt.curl = curl_easy_init()))
-			*lt.len = 0;
+     	     	     *lt.len = 0;
 		else
 			url_fetch_header(&lt, urlp);
-	*/
 
-	char *buf = gcvt(*lt.len, NDIGITS, len);
-	assert(buf == len);
-	xmlNewProp(enclosure, BAD_CAST "length", BAD_CAST len);
-	xmlNewProp(enclosure, BAD_CAST "type", BAD_CAST item->enclosure.type);
+		char *buf = gcvt(*lt.len, NDIGITS, len);
+		assert(buf == len);
+		xmlNewProp(enclosure, BAD_CAST "length", BAD_CAST len);
+		if (lt.curl)
+			curl_easy_cleanup(lt.curl);
 
-	if (lt.curl)
-		curl_easy_cleanup(lt.curl);
+	} else {
+		fprintf(stderr, "%s(): lenght=%s\n", __func__, item->enclosure.length->value);
+		xmlNewProp(enclosure, BAD_CAST "length",
+			   BAD_CAST item->enclosure.length->value);
+	}
+
+	xmlNewProp(enclosure, BAD_CAST "type",
+		   BAD_CAST item->enclosure.type->value);
 
 	return OP_OK;
 }

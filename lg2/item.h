@@ -28,8 +28,9 @@ struct source {
 };
 struct enclosure {
 	git_config_entry *url;
+	git_config_entry *type;
+	git_config_entry *length;
 	double len;
-	char *type;
 };
 
 struct category {
@@ -71,13 +72,15 @@ struct item {
 	ITEM_ELEMENTS
 
 #undef ITEM_X
+	git_config_entry *type;
+	git_config_entry *length;
 
 	struct category category;
 
 	size_t episode;
-	struct enclosure enclosure;
 	/* struct source source; // TODO: implement */
 	struct itunes itunes;
+	struct enclosure enclosure;
 };
 
 /*

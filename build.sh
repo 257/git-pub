@@ -25,7 +25,8 @@ cd $pub || exit
 # jedaal
 # chan_id="@AndroidDevelopers"
 # chan_id="@ChathamHouse10"
-chan_id="@aljazeeraenglish"
+# chan_id="@aljazeeraenglish"
+chan_id="@CNBCtelevision"
 # chan_id="urn-3_15"
 repo=$pub/$chan_id
 host=https://www.utubeipod.xyz
