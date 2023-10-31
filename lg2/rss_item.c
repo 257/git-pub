@@ -240,7 +240,6 @@ static int enclosure_url(git_repository *repo, xmlNodePtr enclosure, item_t *ite
 	}
 	xmlNewProp(enclosure, BAD_CAST "url", BAD_CAST urlp);
 
-	fprintf(stderr, "%s(): type=%s\n", __func__, item->enclosure.type->value);
 	if (!(item->enclosure.type && item->enclosure.type->value))
 		if ((ret = file_mimetype(mime_type, repo, item->enclosure.url->value)))
 			item->enclosure.type->value = (const char*)mime_type;
@@ -259,7 +258,6 @@ static int enclosure_url(git_repository *repo, xmlNodePtr enclosure, item_t *ite
 			curl_easy_cleanup(lt.curl);
 
 	} else {
-		fprintf(stderr, "%s(): lenght=%s\n", __func__, item->enclosure.length->value);
 		xmlNewProp(enclosure, BAD_CAST "length",
 			   BAD_CAST item->enclosure.length->value);
 	}
