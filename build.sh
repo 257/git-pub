@@ -26,7 +26,8 @@ cd $pub || exit
 # chan_id="@AndroidDevelopers"
 # chan_id="@ChathamHouse10"
 # chan_id="@aljazeeraenglish"
-chan_id="@CNBCtelevision"
+# chan_id="@CNBCtelevision"
+chan_id="@normanfinkelstein-kx5qm"
 # chan_id="urn-3_15"
 repo=$pub/$chan_id
 host=https://www.utubeipod.xyz

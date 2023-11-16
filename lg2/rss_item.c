@@ -169,10 +169,7 @@ int rss_item_fromitem_t(git_repository *repo, xmlNodePtr *node, item_t *item)
 	 */
 
 	if (item->enclosure.url) {
-		item_itunes_set(*node, item);
 		item_enclosure_set(repo, *node, item);
-	}
-	if (item->link) {
 		item_link_set(repo, *node, item);
 	}
 
@@ -187,6 +184,7 @@ out:
 
 static int item_enclosure_set(git_repository *repo, xmlNodePtr node, item_t *item)
 {
+	item_itunes_set(node, item);
 	int err = OP_FAILED;
 	xmlNodePtr enclosure;
 	if (!(enclosure = xmlNewNode(NULL, BAD_CAST "enclosure")))
@@ -282,7 +280,7 @@ static int item_link_set(git_repository *repo, xmlNodePtr parent, item_t *item)
 		url[xmlbase_len] = '/';
 		skip++;
 	}
-	memcpy(&url[xmlbase_len + skip], urlp, strlen(item->link->value));
+	memcpy(&url[xmlbase_len + skip], urlp, strlen(item->enclosure.url->value));
 	urlp = url;
 
 	if (!xmlNewChild(parent, NULL, BAD_CAST "link", BAD_CAST url))
