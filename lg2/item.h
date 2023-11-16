@@ -45,8 +45,7 @@ struct category {
 
 #define ITEM_ELEMENTS_W3_STATIC \
 	ITEM_X(author)          \
-	ITEM_X(comments)        \
-	ITEM_X(link)
+	ITEM_X(comments)
 
 #define ITEM_ELEMENTS_W3_DYNAMIC \
 	ITEM_X(guid)             \
@@ -72,6 +71,7 @@ struct item {
 	ITEM_ELEMENTS
 
 #undef ITEM_X
+	git_config_entry *link;
 	git_config_entry *type;
 	git_config_entry *length;
 

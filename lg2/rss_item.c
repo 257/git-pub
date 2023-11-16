@@ -38,6 +38,7 @@ int rss_item_fromcfg(item_t *out, const git_config *cfg, git_repository *repo)
 	ITEM_ELEMENTS_W3
 #undef ITEM_X
 
+	git_config_get_entry(&out->link, cfg, "item.link");
 	git_config_get_entry(&out->category.domain, cfg, "category.domain");
 	git_config_get_entry(&out->category.name, cfg, "category.name");
 
@@ -168,10 +169,9 @@ int rss_item_fromitem_t(git_repository *repo, xmlNodePtr *node, item_t *item)
 	 * author)
 	 */
 
-	if (item->enclosure.url) {
+	if (item->enclosure.url)
 		item_enclosure_set(repo, *node, item);
-		item_link_set(repo, *node, item);
-	}
+	item_link_set(repo, *node, item);
 
 out:
 #ifdef DEBUG
@@ -271,7 +271,6 @@ static int item_link_set(git_repository *repo, xmlNodePtr parent, item_t *item)
 	int err = OP_FAILED;
 
 	xmlChar url[MAX_URL_LEN] = { 0 };
-	unsigned char *urlp = (unsigned char *)item->link->value;
 	size_t xmlbase_len = strlen(item->xmlbase->value);
 
 	memcpy(url, item->xmlbase->value, xmlbase_len);
@@ -280,8 +279,8 @@ static int item_link_set(git_repository *repo, xmlNodePtr parent, item_t *item)
 		url[xmlbase_len] = '/';
 		skip++;
 	}
-	memcpy(&url[xmlbase_len + skip], urlp, strlen(item->enclosure.url->value));
-	urlp = url;
+	memcpy(&url[xmlbase_len + skip], item->link->value,
+		strlen(item->link->value));
 
 	if (!xmlNewChild(parent, NULL, BAD_CAST "link", BAD_CAST url))
 		return err;
